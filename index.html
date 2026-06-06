@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>ApexNova Voice Call Simulator</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;500;700&family=DM+Sans:wght@300;400;500&display=swap');
+:root{--org:#FF4D00;--org-dim:#cc3d00;--bg:#0A0A0A;--surface:#141414;--surface2:#1c1c1c;--border:rgba(255,255,255,0.08);--border2:rgba(255,255,255,0.14);--text:#f0f0f0;--muted:#888;--green:#22c55e;--amber:#f59e0b;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;}
+.app{width:100%;max-width:540px;}
+.header{display:flex;align-items:center;gap:12px;margin-bottom:24px;}
+.logo{width:38px;height:38px;border-radius:10px;background:var(--org);display:flex;align-items:center;justify-content:center;font-family:'Syne',sans-serif;font-weight:700;font-size:12px;color:#fff;flex-shrink:0;}
+.header h1{font-family:'Syne',sans-serif;font-size:18px;font-weight:700;}
+.header p{font-size:12px;color:var(--muted);margin-top:2px;}
+#setup{background:var(--surface);border:0.5px solid var(--border2);border-radius:16px;padding:24px;}
+#setup h2{font-family:'Syne',sans-serif;font-size:14px;font-weight:500;margin-bottom:16px;}
+.field{margin-bottom:13px;}
+.field label{font-size:11px;color:var(--muted);display:block;margin-bottom:5px;text-transform:uppercase;letter-spacing:.04em;}
+.field input,.field select{width:100%;background:var(--surface2);border:0.5px solid var(--border2);border-radius:8px;padding:10px 12px;font-size:13px;color:var(--text);font-family:'DM Sans',sans-serif;outline:none;appearance:none;}
+.field input:focus,.field select:focus{border-color:var(--org);}
+.field select option{background:#1c1c1c;}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.note{border-radius:10px;padding:13px 14px;margin-bottom:14px;font-size:12px;line-height:1.7;}
+.note.green{background:rgba(34,197,94,0.07);border:0.5px solid rgba(34,197,94,0.25);color:#86efac;}
+.note.green strong{color:#22c55e;}
+.note.green a{color:#22c55e;}
+.steps{counter-reset:step;list-style:none;display:flex;flex-direction:column;gap:6px;margin-top:6px;}
+.steps li{display:flex;align-items:flex-start;gap:8px;font-size:12px;color:#86efac;}
+.steps li::before{counter-increment:step;content:counter(step);width:18px;height:18px;border-radius:50%;background:rgba(34,197,94,0.2);border:0.5px solid rgba(34,197,94,0.4);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;flex-shrink:0;margin-top:1px;}
+.start-btn{width:100%;padding:14px;background:var(--org);color:#fff;border:none;border-radius:10px;font-family:'Syne',sans-serif;font-size:14px;font-weight:700;cursor:pointer;transition:background .15s;margin-top:4px;}
+.start-btn:hover{background:var(--org-dim);}
+#call-ui{display:none;}
+.prospect-card{background:var(--surface);border:0.5px solid var(--border2);border-radius:16px;padding:16px 20px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;}
+.prospect-left{display:flex;align-items:center;gap:12px;}
+.avatar{width:42px;height:42px;border-radius:50%;background:rgba(255,77,0,0.15);border:1px solid rgba(255,77,0,0.3);display:flex;align-items:center;justify-content:center;font-family:'Syne',sans-serif;font-weight:700;font-size:13px;color:var(--org);}
+.pname{font-family:'Syne',sans-serif;font-size:13px;font-weight:500;}
+.pmeta{font-size:11px;color:var(--muted);margin-top:2px;}
+.call-badge{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);}
+.cdot{width:8px;height:8px;border-radius:50%;background:var(--green);}
+.cdot.speaking{background:var(--org);animation:pulse .8s infinite;}
+.cdot.thinking{background:var(--amber);animation:pulse 1.2s infinite;}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.transcript{background:var(--surface);border:0.5px solid var(--border);border-radius:16px;padding:14px;min-height:260px;max-height:340px;overflow-y:auto;margin-bottom:12px;display:flex;flex-direction:column;gap:10px;scrollbar-width:thin;scrollbar-color:var(--border2) transparent;}
+.bwrap{display:flex;flex-direction:column;}
+.bwrap.you{align-items:flex-end;}
+.bwrap.them{align-items:flex-start;}
+.bwrap.sys{align-items:center;}
+.bwrap.err{align-items:stretch;}
+.blabel{font-size:10px;color:var(--muted);margin-bottom:3px;font-weight:500;text-transform:uppercase;letter-spacing:.04em;}
+.bubble{max-width:85%;padding:9px 13px;border-radius:14px;font-size:13px;line-height:1.55;}
+.bwrap.you .bubble{background:var(--org);color:#fff;border-radius:14px 14px 4px 14px;}
+.bwrap.them .bubble{background:var(--surface2);color:var(--text);border:0.5px solid var(--border2);border-radius:14px 14px 14px 4px;}
+.bwrap.sys .bubble{background:none;color:var(--muted);font-size:11px;font-style:italic;max-width:100%;text-align:center;}
+.bwrap.err .bubble{background:rgba(239,68,68,0.08);color:#fca5a5;border:0.5px solid rgba(239,68,68,0.25);border-radius:10px;font-size:12px;line-height:1.65;max-width:100%;white-space:pre-wrap;}
+.typing-bubble{background:var(--surface2);border:0.5px solid var(--border2);border-radius:14px 14px 14px 4px;padding:12px 16px;display:none;align-self:flex-start;}
+.typing-bubble.show{display:flex;gap:5px;align-items:center;}
+.tdot{width:6px;height:6px;border-radius:50%;background:var(--muted);animation:blink 1.2s infinite;}
+.tdot:nth-child(2){animation-delay:.2s}.tdot:nth-child(3){animation-delay:.4s}
+@keyframes blink{0%,80%,100%{opacity:.2}40%{opacity:1}}
+.hints{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;min-height:26px;}
+.hchip{padding:4px 10px;border-radius:20px;border:0.5px solid var(--border2);background:var(--surface2);font-size:11px;color:var(--muted);cursor:pointer;transition:all .15s;}
+.hchip:hover{border-color:var(--org);color:var(--org);}
+.input-area{margin-bottom:14px;}
+.mic-row{display:flex;flex-direction:column;align-items:center;gap:10px;margin-bottom:10px;}
+.live-txt{background:var(--surface2);border:0.5px solid var(--border);border-radius:10px;padding:10px 14px;font-size:13px;color:var(--muted);font-style:italic;min-height:40px;width:100%;text-align:center;line-height:1.5;}
+.mic-btn{width:70px;height:70px;border-radius:50%;background:var(--surface2);border:2px solid var(--border2);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all .2s;color:var(--muted);}
+.mic-btn:hover{border-color:var(--org);color:var(--org);}
+.mic-btn.listening{background:rgba(255,77,0,0.12);border-color:var(--org);color:var(--org);animation:ring 1.5s infinite;}
+.mic-btn.disabled{opacity:.35;cursor:not-allowed;}
+@keyframes ring{0%,100%{box-shadow:0 0 0 0 rgba(255,77,0,.4)}50%{box-shadow:0 0 0 12px rgba(255,77,0,0)}}
+.mic-label{font-size:12px;color:var(--muted);text-align:center;}
+.mic-label span{color:var(--org);font-weight:500;}
+.or-divider{display:flex;align-items:center;gap:10px;margin:10px 0;font-size:11px;color:var(--muted);}
+.or-divider::before,.or-divider::after{content:'';flex:1;height:0.5px;background:var(--border2);}
+.text-row{display:flex;gap:8px;}
+.text-row textarea{flex:1;background:var(--surface2);border:0.5px solid var(--border2);border-radius:10px;padding:10px 12px;font-size:13px;color:var(--text);font-family:'DM Sans',sans-serif;outline:none;resize:none;min-height:42px;max-height:100px;line-height:1.5;}
+.text-row textarea:focus{border-color:var(--org);}
+.send-btn{padding:0 16px;background:var(--org);color:#fff;border:none;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;height:42px;white-space:nowrap;font-family:'Syne',sans-serif;}
+.send-btn:hover{background:var(--org-dim);}
+.send-btn:disabled{opacity:.4;cursor:not-allowed;}
+.coaching{background:var(--surface);border:0.5px solid var(--border);border-radius:12px;padding:13px 15px;margin-bottom:14px;display:none;}
+.coaching.show{display:block;}
+.coaching h4{font-size:11px;font-weight:500;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:10px;}
+.crow{display:flex;align-items:center;gap:10px;margin-bottom:6px;font-size:12px;color:var(--muted);}
+.clabel{min-width:120px;}
+.ctrack{flex:1;height:4px;background:var(--border2);border-radius:3px;overflow:hidden;}
+.cfill{height:100%;background:var(--org);border-radius:3px;transition:width .5s ease;}
+.cnum{min-width:32px;text-align:right;color:var(--text);font-weight:500;font-size:12px;}
+.bottom-row{display:flex;gap:10px;}
+.end-btn{flex:1;padding:12px;background:transparent;border:0.5px solid var(--border2);border-radius:10px;color:var(--muted);font-family:'DM Sans',sans-serif;font-size:13px;cursor:pointer;transition:all .15s;}
+.end-btn:hover{border-color:rgba(239,68,68,.5);color:#ef4444;}
+.new-btn{flex:1;padding:12px;background:var(--org);border:none;border-radius:10px;color:#fff;font-family:'Syne',sans-serif;font-size:13px;font-weight:700;cursor:pointer;}
+.new-btn:hover{background:var(--org-dim);}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <div class="logo">AN</div>
+    <div>
+      <h1>ApexNova Call Simulator</h1>
+      <p>Voice + text · Powered by Groq (free)</p>
+    </div>
+  </div>
+
+  <div id="setup">
+    <h2>Set up your practice call</h2>
+    <div class="note green">
+      <strong>Groq API key — free, no credit card</strong>
+      <ol class="steps">
+        <li>Go to <a href="https://console.groq.com/keys" target="_blank">console.groq.com/keys</a> and sign up free</li>
+        <li>Click <strong>Create API Key</strong> — name it anything</li>
+        <li>Copy the key (starts with <strong>gsk_</strong>) and paste below</li>
+      </ol>
+    </div>
+    <div class="field">
+      <label>Groq API Key</label>
+      <input type="password" id="api-key" placeholder="gsk_..."/>
+    </div>
+    <div class="field">
+      <label>AI Model</label>
+      <select id="model-sel">
+        <option value="llama-3.3-70b-versatile">Llama 3.3 70B — best quality (recommended)</option>
+        <option value="llama-3.1-8b-instant">Llama 3.1 8B — fastest</option>
+        <option value="mixtral-8x7b-32768">Mixtral 8x7B — natural conversation</option>
+        <option value="gemma2-9b-it">Gemma 2 9B — good alternative</option>
+      </select>
+    </div>
+    <div class="grid2">
+      <div class="field">
+        <label>Your name (caller)</label>
+        <input type="text" id="caller-name" value="Felix"/>
+      </div>
+      <div class="field">
+        <label>Prospect first name</label>
+        <input type="text" id="p-fname" value="Mike"/>
+      </div>
+      <div class="field">
+        <label>Business name</label>
+        <input type="text" id="biz-name" value="Mike's Plumbing"/>
+      </div>
+      <div class="field">
+        <label>Prospect type</label>
+        <select id="ptype">
+          <option value="no-website">Local biz — no website</option>
+          <option value="bad-website">Local biz — bad website</option>
+          <option value="ecom">E-commerce store</option>
+          <option value="startup">Startup founder</option>
+          <option value="agency">Agency / firm</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Prospect mood</label>
+        <select id="mood">
+          <option value="neutral">Neutral — cautious</option>
+          <option value="skeptical">Skeptical</option>
+          <option value="busy">Busy — in a rush</option>
+          <option value="friendly">Friendly</option>
+          <option value="tough">Tough — strong objections</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Region</label>
+        <select id="region">
+          <option value="us">United States</option>
+          <option value="uk">United Kingdom</option>
+          <option value="canada">Canada</option>
+          <option value="australia">Australia</option>
+        </select>
+      </div>
+    </div>
+    <div class="field">
+      <label>Prospect voice</label>
+      <select id="voice-sel"><option value="">Loading voices...</option></select>
+    </div>
+    <button class="start-btn" onclick="startCall()">Start Practice Call</button>
+  </div>
+
+  <div id="call-ui">
+    <div class="prospect-card">
+      <div class="prospect-left">
+        <div class="avatar" id="p-av">MI</div>
+        <div>
+          <div class="pname" id="p-name-d">Mike — Mike's Plumbing</div>
+          <div class="pmeta" id="p-meta-d">No website · US · Neutral</div>
+        </div>
+      </div>
+      <div class="call-badge">
+        <div class="cdot" id="cdot"></div>
+        <span id="cstatus">On call</span>
+      </div>
+    </div>
+
+    <div class="transcript" id="transcript">
+      <div class="typing-bubble" id="typing">
+        <div class="tdot"></div><div class="tdot"></div><div class="tdot"></div>
+      </div>
+    </div>
+
+    <div class="hints" id="hints"></div>
+
+    <div class="input-area">
+      <div class="mic-row">
+        <div class="live-txt" id="live-txt">Tap mic to speak — or type below</div>
+        <button class="mic-btn" id="mic-btn" onclick="toggleMic()">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="2" width="6" height="11" rx="3"/>
+            <path d="M5 10a7 7 0 0 0 14 0"/>
+            <line x1="12" y1="19" x2="12" y2="22"/>
+            <line x1="9" y1="22" x2="15" y2="22"/>
+          </svg>
+        </button>
+        <div class="mic-label" id="mic-label">Tap mic to <span>speak</span></div>
+      </div>
+      <div class="or-divider">or type your line</div>
+      <div class="text-row">
+        <textarea id="text-input" placeholder="Type what you say on the call..." rows="1"
+          onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
+        <button class="send-btn" id="send-btn" onclick="sendText()">Send</button>
+      </div>
+    </div>
+
+    <div class="coaching" id="coaching">
+      <h4>Live coaching</h4>
+      <div id="citems"></div>
+    </div>
+
+    <div class="bottom-row">
+      <button class="end-btn" onclick="endCall()">End call</button>
+      <button class="new-btn" onclick="newCall()">New call</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let apiKey='',callerName='',pFname='',bizName='',ptype='',mood='',region='',model='';
+let msgs=[],turnCount=0,busy=false;
+let recognition=null,isListening=false,voices=[];
+
+function loadVoices(){
+  voices=window.speechSynthesis.getVoices();
+  const sel=document.getElementById('voice-sel');
+  const eng=voices.filter(v=>v.lang.startsWith('en'));
+  if(!eng.length){sel.innerHTML='<option value="">Default</option>';return;}
+  sel.innerHTML=eng.map((v,i)=>`<option value="${i}">${v.name} (${v.lang})</option>`).join('');
+  const pref=eng.findIndex(v=>/daniel|david|james|mark|fred|male/i.test(v.name));
+  if(pref>-1)sel.value=pref;
+}
+window.speechSynthesis.onvoiceschanged=loadVoices;
+loadVoices();
+
+function speak(text,onEnd){
+  window.speechSynthesis.cancel();
+  const utt=new SpeechSynthesisUtterance(text);
+  const idx=parseInt(document.getElementById('voice-sel').value);
+  const eng=voices.filter(v=>v.lang.startsWith('en'));
+  if(eng[idx])utt.voice=eng[idx];
+  utt.rate=0.93;utt.pitch=1.0;utt.volume=1.0;
+  if(onEnd)utt.onend=onEnd;
+  utt.onerror=()=>{if(onEnd)onEnd();};
+  window.speechSynthesis.speak(utt);
+}
+
+function initRecognition(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){
+    document.getElementById('mic-btn').classList.add('disabled');
+    document.getElementById('mic-label').textContent='Voice not supported — use text input below';
+    return;
+  }
+  recognition=new SR();
+  recognition.lang='en-US';recognition.continuous=false;recognition.interimResults=true;
+  recognition.onresult=e=>{
+    let interim='',final='';
+    for(let i=e.resultIndex;i<e.results.length;i++){
+      if(e.results[i].isFinal)final+=e.results[i][0].transcript;
+      else interim+=e.results[i][0].transcript;
+    }
+    document.getElementById('live-txt').textContent=final||interim||'Listening...';
+    if(final){stopListening();processInput(final.trim());}
+  };
+  recognition.onerror=e=>{
+    stopListening();
+    if(e.error==='not-allowed'){
+      document.getElementById('mic-btn').classList.add('disabled');
+      document.getElementById('mic-label').textContent='Mic blocked — use text input below';
+      addBubble('err','Microphone access denied.\nPlease allow microphone access in your browser settings, or use the text input below to type your lines.');
+    } else if(e.error!=='no-speech'){
+      addBubble('err','Mic error: '+e.error+'. Use text input below.');
+    }
+  };
+  recognition.onend=()=>{if(isListening)stopListening();};
+}
+
+function toggleMic(){
+  if(busy||document.getElementById('mic-btn').classList.contains('disabled'))return;
+  isListening?stopListening():startListening();
+}
+function startListening(){
+  if(!recognition)return;
+  isListening=true;
+  document.getElementById('mic-btn').classList.add('listening');
+  document.getElementById('mic-label').innerHTML='Listening... <span>tap to stop</span>';
+  document.getElementById('live-txt').textContent='Listening...';
+  setDot('listening');
+  try{recognition.start();}catch(e){}
+}
+function stopListening(){
+  isListening=false;
+  document.getElementById('mic-btn').classList.remove('listening');
+  document.getElementById('mic-label').innerHTML='Tap mic to <span>speak</span>';
+  try{recognition.stop();}catch(e){}
+}
+
+function sendText(){
+  const ta=document.getElementById('text-input');
+  const text=ta.value.trim();
+  if(!text||busy)return;
+  ta.value='';autoResize(ta);
+  processInput(text);
+}
+
+function handleKey(e){
+  if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendText();}
+}
+function autoResize(el){
+  el.style.height='auto';
+  el.style.height=Math.min(el.scrollHeight,100)+'px';
+}
+
+async function processInput(text){
+  if(!text||busy)return;
+  busy=true;
+  document.getElementById('mic-btn').classList.add('disabled');
+  document.getElementById('send-btn').disabled=true;
+  document.getElementById('live-txt').textContent=text;
+
+  addBubble('you',text);
+  msgs.push({role:'user',content:text});
+  turnCount++;
+  updateCoaching(text);
+  setDot('thinking');
+  showTyping(true);
+
+  try{
+    const res=await fetch('https://api.groq.com/openai/v1/chat/completions',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','Authorization':'Bearer '+apiKey},
+      body:JSON.stringify({
+        model:model,max_tokens:120,temperature:0.85,
+        messages:[{role:'system',content:buildSystem()},...msgs]
+      })
+    });
+    const raw=await res.text();
+    let data;try{data=JSON.parse(raw);}catch(e){throw new Error('Bad response from API');}
+
+    if(!res.ok){
+      if(res.status===401)throw new Error('Invalid API key. Check your key at console.groq.com/keys');
+      if(res.status===429)throw new Error('Rate limit hit. Wait 60 seconds and try again.');
+      throw new Error(data?.error?.message||'API error '+res.status);
+    }
+
+    const reply=data?.choices?.[0]?.message?.content?.trim();
+    if(!reply)throw new Error('Empty response. Try again.');
+
+    showTyping(false);
+    addBubble('them',reply);
+    msgs.push({role:'assistant',content:reply});
+    setDot('speaking');
+    speak(reply,()=>{
+      setDot('active');
+      updateHints(reply);
+      busy=false;
+      document.getElementById('mic-btn').classList.remove('disabled');
+      document.getElementById('send-btn').disabled=false;
+      document.getElementById('live-txt').textContent='Tap mic to speak — or type below';
+    });
+  }catch(e){
+    showTyping(false);setDot('active');
+    addBubble('err',e.message);
+    busy=false;
+    document.getElementById('mic-btn').classList.remove('disabled');
+    document.getElementById('send-btn').disabled=false;
+  }
+}
+
+function buildSystem(){
+  const moodI={
+    neutral:  'You are cautious but polite. You listen but need convincing. Ask a question or two before agreeing to anything.',
+    skeptical:'You are suspicious of cold callers. Ask who gave them your number. Need real reassurance before you warm up.',
+    busy:     'You are in a rush. Very short replies only. Say things like "make it quick" or "I only have 2 minutes".',
+    friendly: 'You are warm and open. Respond positively but still ask questions before committing.',
+    tough:    'You push back hard. Say "sounds like a sales pitch" or "I have heard this before". Make them earn it.'
+  };
+  const regI={
+    us:'You are American. Casual and direct.',
+    uk:'You are British. Say "right", "fair enough", "cheers". Polite but reserved.',
+    canada:'You are Canadian. Friendly and polite, slightly reserved.',
+    australia:'You are Australian. Say "mate", "no worries", "yeah nah" occasionally.'
+  };
+  const typeC={
+    'no-website':`Your business is "${bizName}". You have good Google Maps reviews but no website. You rely on word of mouth.`,
+    'bad-website':`Your business is "${bizName}". You have a website but it is old and not performing well.`,
+    ecom:`Your business is "${bizName}", an online store. Your website and social media are not converting well.`,
+    startup:`You are the founder of "${bizName}". You have a basic landing page but have not focused on marketing yet.`,
+    agency:`You run "${bizName}", a marketing agency. You are skeptical of freelancers or agencies cold calling you.`
+  };
+  return `You are ${pFname}, a real business owner receiving a cold call from ${callerName}, a web designer at ApexNova.
+${typeC[ptype]}
+${moodI[mood]}
+${regI[region]}
+STRICT RULES:
+- You ARE ${pFname}. Never break character. Never say you are an AI.
+- Replies MUST be 1 to 2 short sentences ONLY. This is a phone call.
+- React naturally. Show curiosity if interested. Push back if vague or pushy.
+- If ${callerName} mentions they built a demo website for your business, react with genuine surprise: "Wait, you actually built something?" or "Really? What does it look like?"
+- If asked for a Zoom, ask what it involves before agreeing.
+- Ask realistic questions: "how much does this cost?", "how long does it take?", "have you done this before?"
+- Do NOT agree to a Zoom before turn 5. Make them earn it.
+- After turn 7+, if ${callerName} has handled objections well, warm up and agree to the Zoom.
+- If asked your name, say ${pFname}.
+- No emojis. No asterisk actions. Just speak naturally as ${pFname} on a phone call.`;
+}
+
+function startCall(){
+  apiKey=document.getElementById('api-key').value.trim();
+  if(!apiKey){alert('Please paste your Groq API key first.');return;}
+  if(!apiKey.startsWith('gsk_')){alert('That does not look like a Groq key.\nIt should start with gsk_\n\nGet yours free at console.groq.com/keys');return;}
+  callerName=document.getElementById('caller-name').value.trim()||'Felix';
+  pFname=document.getElementById('p-fname').value.trim()||'Mike';
+  bizName=document.getElementById('biz-name').value.trim()||"Mike's Plumbing";
+  ptype=document.getElementById('ptype').value;
+  mood=document.getElementById('mood').value;
+  region=document.getElementById('region').value;
+  model=document.getElementById('model-sel').value;
+
+  document.getElementById('p-av').textContent=pFname.substring(0,2).toUpperCase();
+  document.getElementById('p-name-d').textContent=pFname+' — '+bizName;
+  document.getElementById('p-meta-d').textContent=ptL()+' · '+rgL()+' · '+mdL();
+
+  document.getElementById('setup').style.display='none';
+  document.getElementById('call-ui').style.display='block';
+  msgs=[];turnCount=0;busy=false;
+  initRecognition();
+
+  const openers={
+    neutral:['Hello?','Yeah, hello?','Hello, who is this?'],
+    skeptical:['Hello, who is calling?','Yeah, what is it?'],
+    busy:['Hello, I am tied up — be quick.','Yeah, who is this?'],
+    friendly:['Hello there! Who is this?','Hi, how can I help?'],
+    tough:['Yeah? Who is this and what are you selling?','Hello, what do you want?']
+  };
+  const list=openers[mood];
+  const opening=list[Math.floor(Math.random()*list.length)];
+  addBubble('sys','Call connected — '+pFname+' picks up');
+  setTimeout(()=>{
+    addBubble('them',opening);
+    msgs.push({role:'assistant',content:opening});
+    setDot('speaking');
+    speak(opening,()=>{setDot('active');setHints('start');});
+  },700);
+}
+
+function addBubble(role,text){
+  const t=document.getElementById('transcript');
+  const typing=document.getElementById('typing');
+  const wrap=document.createElement('div');
+  wrap.className='bwrap '+(role==='err'?'err':role);
+  if(role!=='sys'&&role!=='err'){
+    const lbl=document.createElement('div');lbl.className='blabel';
+    lbl.textContent=role==='you'?callerName+' (you)':pFname;
+    wrap.appendChild(lbl);
+  }
+  const b=document.createElement('div');b.className='bubble';b.style.whiteSpace='pre-wrap';b.textContent=text;
+  wrap.appendChild(b);t.insertBefore(wrap,typing);t.scrollTop=t.scrollHeight;
+}
+function showTyping(on){
+  document.getElementById('typing').className='typing-bubble'+(on?' show':'');
+  document.getElementById('transcript').scrollTop=9999;
+}
+function setDot(state){
+  const d=document.getElementById('cdot'),s=document.getElementById('cstatus');
+  d.className='cdot';
+  if(state==='thinking'){d.classList.add('thinking');s.textContent=pFname+' thinking...';}
+  else if(state==='speaking'){d.classList.add('speaking');s.textContent=pFname+' speaking...';}
+  else if(state==='listening'){s.textContent='You are speaking...';}
+  else{s.textContent='On call';}
+}
+function updateCoaching(text){
+  document.getElementById('coaching').classList.add('show');
+  const lower=text.toLowerCase(),words=text.split(' ').length;
+  const scores=[
+    {label:'Opening strength',v:(lower.includes('owner')||lower.includes('speaking to'))?90:lower.length>8?58:28},
+    {label:'Demo hook',v:(lower.includes('demo')||lower.includes('built')||lower.includes('put together'))?95:lower.includes('website')?58:22},
+    {label:'Question asked',v:text.includes('?')?88:32},
+    {label:'Keeping short',v:words<35?92:words<60?62:30}
+  ];
+  document.getElementById('citems').innerHTML=scores.map(s=>
+    `<div class="crow"><span class="clabel">${s.label}</span><div class="ctrack"><div class="cfill" style="width:${s.v}%"></div></div><span class="cnum">${s.v}%</span></div>`
+  ).join('');
+}
+const hintSets={
+  start:['Hello, yes — am I speaking to the owner?','Hi — is this the owner of the business?'],
+  hook:['I saw your great reviews on Google Maps','I noticed you do not have a website yet','I actually built a demo site for your business'],
+  ask:['Does that sound good?','It only takes 5 minutes on a quick Zoom','Which day this week works for you?'],
+  close:['I will send the Zoom link right now','Any day works — you pick the time','Can I get your name and best contact?']
+};
+function setHints(data){
+  const row=document.getElementById('hints');
+  const list=Array.isArray(data)?data:(hintSets[data]||[]);
+  row.innerHTML=list.map(t=>`<div class="hchip" onclick="useHint(this)">\u25B6 ${t}</div>`).join('');
+}
+function useHint(el){
+  const txt=el.textContent.replace('▶ ','');
+  document.getElementById('text-input').value=txt;
+  document.getElementById('live-txt').textContent=txt;
+  autoResize(document.getElementById('text-input'));
+}
+function updateHints(r){
+  r=r.toLowerCase();
+  if(r.includes('cost')||r.includes('price')||r.includes('how much'))
+    return setHints(['The Zoom call is completely free','Packages start from $150 — but demo first','Zero charge for the discovery call']);
+  if(r.includes('zoom')||r.includes('when')||r.includes('day')||r.includes('time'))
+    return setHints(['Any day this week — you pick','Tuesday or Thursday — which works?','Even the weekend works if easier']);
+  if(r.includes('already')||r.includes('have a website')||r.includes('someone'))
+    return setHints(['Is it bringing you new customers though?','I saw it — there is room to improve','Let me show you what I built — just 5 minutes']);
+  if(r.includes('not interested')||r.includes('busy')||r.includes('no thanks'))
+    return setHints(['I am not here to sell anything today','I already built the demo — just want to show you','It only takes 5 minutes, I will not waste your time']);
+  if(r.includes('demo')||r.includes('built')||r.includes('show me')||r.includes('really'))
+    return setHints(['Yes — I share my screen on a quick Zoom','I used your Google reviews to build it','Clean and fast — 5 mins to walk through']);
+  if(r.includes('number')||r.includes('calling from')||r.includes('who gave'))
+    return setHints(['Your contact is publicly listed online','We are a remote team — our line is US-based','I was researching businesses in your area']);
+  if(turnCount<=2)return setHints('hook');
+  if(turnCount<=5)return setHints('ask');
+  setHints('close');
+}
+function endCall(){
+  window.speechSynthesis.cancel();
+  if(recognition)try{recognition.stop();}catch(e){}
+  addBubble('sys','Call ended.');busy=true;
+  document.getElementById('mic-btn').classList.add('disabled');
+  document.getElementById('send-btn').disabled=true;
+  document.getElementById('cstatus').textContent='Call ended';
+}
+function newCall(){
+  window.speechSynthesis.cancel();
+  if(recognition)try{recognition.stop();}catch(e){}
+  document.getElementById('setup').style.display='block';
+  document.getElementById('call-ui').style.display='none';
+  document.getElementById('coaching').classList.remove('show');
+  msgs=[];turnCount=0;busy=false;isListening=false;
+  document.getElementById('live-txt').textContent='Tap mic to speak — or type below';
+  document.getElementById('text-input').value='';
+}
+const ptL=()=>({'no-website':'No website','bad-website':'Bad website',ecom:'E-commerce',startup:'Startup',agency:'Agency'}[ptype]);
+const mdL=()=>({neutral:'Neutral',skeptical:'Skeptical',busy:'Busy',friendly:'Friendly',tough:'Tough'}[mood]);
+const rgL=()=>({us:'United States',uk:'United Kingdom',canada:'Canada',australia:'Australia'}[region]);
+</script>
+</body>
+</html>
